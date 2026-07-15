@@ -1,0 +1,1 @@
+﻿import type {Metadata} from "next";import "./globals.css";export const metadata:Metadata={title:"VoxClip — Sesinden Klip Yarat",description:"Sesini yükle, tarzını seç ve eğlenceli müzik klibini oluştur."};export default function Layout({children}:{children:React.ReactNode}){return <html lang="tr"><body>{children}</body></html>}
