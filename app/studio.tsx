@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import {useEffect,useRef,useState} from "react";
 import {createLocalRemix} from "./local-remix";
@@ -9,7 +9,7 @@ type Result={audio:string;audioUrl?:string;mimeType:string;transcript:string;tit
 
 export default function Studio(){
   const [genre,setGenre]=useState("Pop"),[mood,setMood]=useState("Enerjik"),[lyrics,setLyrics]=useState("");
-  const [audioFile,setAudioFile]=useState<File|null>(null),[recording,setRecording]=useState(false),[consent,setConsent]=useState(false);
+  const [audioFile,setAudioFile]=useState<File|null>(null),[styleFile,setStyleFile]=useState<File|null>(null),[recording,setRecording]=useState(false),[consent,setConsent]=useState(false);
   const [stage,setStage]=useState<"setup"|"loading"|"done">("setup"),[progress,setProgress]=useState(0),[status,setStatus]=useState(""),[error,setError]=useState(""),[result,setResult]=useState<Result|null>(null);
   const recorder=useRef<MediaRecorder|null>(null),stream=useRef<MediaStream|null>(null),chunks=useRef<Blob[]>([]);
   useEffect(()=>()=>stream.current?.getTracks().forEach(t=>t.stop()),[]);
@@ -38,7 +38,8 @@ export default function Studio(){
         setResult({audio:"",audioUrl,mimeType:"audio/wav",transcript:"Sesiniz seçtiğiniz tarza özel beat ve stüdyo efektleriyle cihazınızda işlendi.",title:`${mood} ${genre} Remiksi`});
         window.setTimeout(()=>setStage("done"),300);return;
       }
-      const form=new FormData();form.append("genre",genre);form.append("mood",mood);form.append("lyrics",lyrics.trim());form.append("consent","true");
+      if(styleFile&&styleFile.size>6*1024*1024)throw new Error("Tarz referansı en fazla 6 MB olabilir. 20–45 saniyelik bir kesit yükleyin.");
+      const form=new FormData();if(styleFile)form.append("styleReference",styleFile);form.append("genre",genre);form.append("mood",mood);form.append("lyrics",lyrics.trim());form.append("consent","true");
       setStatus("Yapay zekâ özgün şarkınızı besteliyor…");
       const response=await fetch("/api/generate",{method:"POST",body:form});
       const contentType=response.headers.get("content-type")||"";
@@ -57,7 +58,8 @@ export default function Studio(){
         <div className={`voice ${recording?"live":""} ${audioFile?"ready":""}`}><div className="wave">{Array.from({length:32}).map((_,i)=><i key={i} style={{height:12+(i*17)%44}}/>)}</div><div className="actions"><label>Ses dosyası yükle<input type="file" accept="audio/*" onChange={e=>{setAudioFile(e.target.files?.[0]||null);setError("")}}/></label><button onClick={record}><b/> {recording?"Kaydı bitir":"Şimdi kaydet"}</button></div><p>{recording?"Sizi dinliyoruz…":audioFile?`${audioFile.name} · ${(audioFile.size/1024/1024).toFixed(1)} MB`:"En iyi sonuç için 10–30 saniye öneriyoruz"}</p></div>
         <section className="choices"><header><em>02</em><div><small>ŞİMDİ SEN SEÇ</small><h2>Tarzını belirle</h2></div></header><div className="genre">{genres.map((g,i)=><button key={g} className={genre===g?"on":""} onClick={()=>setGenre(g)}><b>{["♪","♬","♫","♩"][i]}</b>{g}<i>✓</i></button>)}</div><div className="moods">{moods.map(m=><button key={m} className={mood===m?"on":""} onClick={()=>setMood(m)}>{m}</button>)}</div></section>
         <div className="lyrics-box"><label htmlFor="lyrics">03 · ŞARKI SÖZLERİN</label><textarea id="lyrics" maxLength={2400} value={lyrics} onChange={e=>setLyrics(e.target.value)} placeholder={'[Kıta]\nGeceye bir ışık bırak…\n\n[Nakarat]\nBu bizim şarkımız…'}/><span>{lyrics.length}/2400 · Söz yazarsanız özgün şarkı, boş bırakırsanız cihazınızda remiks yapılır.</span></div>
-        {stage==="setup"&&<><label className="consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>Bu ses bana ait veya kullanım iznim var; özgün bir AI performansı oluşturulmasını kabul ediyorum.</span></label>{error&&<p className="error" role="alert">{error}</p>}<button className="generate" onClick={generate}><span>Gerçek klibimi oluştur</span><b>→</b></button></>}
+        <div className="lyrics-box"><label htmlFor="styleReference">04 · TARZ REFERANSI (İSTEĞE BAĞLI)</label><input id="styleReference" type="file" accept="audio/wav,audio/mpeg,audio/mp4,audio/x-m4a" onChange={e=>{setStyleFile(e.target.files?.[0]||null);setError("")}}/><span>{styleFile?`${styleFile.name} · ${(styleFile.size/1024/1024).toFixed(1)} MB`:"Kullanım hakkınız bulunan 20–45 saniyelik, en fazla 6 MB bir kesit yükleyin."}</span></div>
+        {stage==="setup"&&<><label className="consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>Bu ses ve yüklediğim tarz referansı bana ait veya kullanım iznim var; özgün bir AI performansı oluşturulmasını kabul ediyorum.</span></label>{error&&<p className="error" role="alert">{error}</p>}<button className="generate" onClick={generate}><span>Gerçek klibimi oluştur</span><b>→</b></button></>}
         {stage==="loading"&&<div className="loading"><div className="disc">V</div><div><small>KLİBİN HAZIRLANIYOR</small><strong>{progress}%</strong><span><i style={{width:`${progress}%`}}/></span><p>{status}</p></div></div>}
         {stage==="done"&&result&&<div className="result"><div className="visual"><div className="orb"/><div className="bars">{Array.from({length:18}).map((_,i)=><i key={i} style={{height:24+(i*23)%80}}/>)}</div><span>{genre} · {mood}</span><div className="player"><audio controls autoPlay src={audioSrc}/></div></div><footer><div><small>İŞTE SENİN KLİBİN</small><h3>{result.title}</h3><p>{result.transcript}</p></div><div className="result-actions"><a href={audioSrc} download="voxclip.wav">İndir</a><button onClick={()=>{setStage("setup");setResult(null);setProgress(0)}}>Yeniden yap</button></div></footer></div>}
       </div></section>
