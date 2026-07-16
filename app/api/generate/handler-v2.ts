@@ -16,7 +16,7 @@ export async function POST(request:Request){try{
   if(!consent)return Response.json({error:"Ses ve referans kullanım hakkını onaylamalısınız."},{status:400});
   if(!lyrics&&!audio)return Response.json({error:"Önce bir ses ekleyin."},{status:400});
   if(audio&&audio.size>8*1024*1024)return Response.json({error:"Örnek ses en fazla 8 MB olabilir."},{status:413});
-  if(style&&style.size>6*1024*1024)return Response.json({error:"Tarz referansı en fazla 6 MB olabilir."},{status:413});
+  if(style&&style.size>900*1024)return Response.json({error:"Tarz referansı hazırlanmış hâliyle 900 KB sınırını aşıyor. Daha kısa bir kesit deneyin."},{status:413});
   const safeGenre=genres.has(genre)?genre:"Pop",safeMood=moods.has(mood)?mood:"Enerjik";
   if(lyrics){
     if(lyrics.length>2400)return Response.json({error:"Şarkı sözleri en fazla 2400 karakter olabilir."},{status:400});

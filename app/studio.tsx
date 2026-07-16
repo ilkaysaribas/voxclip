@@ -2,6 +2,7 @@
 
 import {useEffect,useRef,useState} from "react";
 import {createLocalRemix} from "./local-remix";
+import {compactStyleReference} from "./style-audio";
 
 const genres=["Pop","Trap","Arabesk","Elektronik"];
 const moods=["Enerjik","Duygusal","Eğlenceli"];
@@ -39,7 +40,7 @@ export default function Studio(){
         window.setTimeout(()=>setStage("done"),300);return;
       }
       if(styleFile&&styleFile.size>6*1024*1024)throw new Error("Tarz referansı en fazla 6 MB olabilir. 20–45 saniyelik bir kesit yükleyin.");
-      const form=new FormData();if(styleFile)form.append("styleReference",styleFile);form.append("genre",genre);form.append("mood",mood);form.append("lyrics",lyrics.trim());form.append("consent","true");
+      const form=new FormData();if(styleFile){setStatus("Tarz referansı güvenli analiz boyutuna hazırlanıyor…");form.append("styleReference",await compactStyleReference(styleFile))}form.append("genre",genre);form.append("mood",mood);form.append("lyrics",lyrics.trim());form.append("consent","true");
       setStatus("Yapay zekâ özgün şarkınızı besteliyor…");
       const response=await fetch("/api/generate",{method:"POST",body:form});
       const contentType=response.headers.get("content-type")||"";
