@@ -1,1 +1,1 @@
-﻿export {GET,POST,runtime} from "./handler-v2";
+﻿export {GET,POST,runtime} from "./handler-v3";
