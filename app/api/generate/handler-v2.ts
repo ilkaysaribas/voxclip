@@ -1,4 +1,4 @@
-export const runtime="nodejs";
+﻿export const runtime="nodejs";
 const genres=new Set(["Pop","Trap","Arabesk","Elektronik"]),moods=new Set(["Enerjik","Duygusal","Eğlenceli"]);
 const estimate=(lyrics:string)=>Math.max(45000,Math.min(240000,Math.ceil(lyrics.split(/\s+/).filter(Boolean).length/1.65+24)*1000));
 function styles(value:unknown,key=""):string[]{
@@ -25,7 +25,7 @@ export async function POST(request:Request){try{
     if(style){
       const upload=new FormData();upload.append("file",style);upload.append("extract_composition_plan","music_v2");
       const inspected=await fetch("https://api.elevenlabs.io/v1/music/upload",{method:"POST",headers:{"xi-api-key":key},body:upload});
-      if(!inspected.ok){const detail=await inspected.text();return Response.json({error:`Tarz referansı incelenemedi: ${detail.slice(0,240)}`},{status:inspected.status})}
+      if(!inspected.ok){const detail=await inspected.text();if(/copyright|terms of service|bad_prompt|bad_composition/i.test(detail))return Response.json({error:"Tarz referansı telif veya kullanım koşulları nedeniyle kabul edilmedi. Yalnızca size ait ya da kullanım izniniz bulunan özgün bir kesit yükleyin."},{status:400});return Response.json({error:"Tarz referansı şu anda incelenemedi. Dosyanın WAV, MP3 veya M4A ve 6 MB altında olduğunu kontrol edin."},{status:inspected.status})}
       const detail=await inspected.json() as{composition_plan?:unknown};
       const descriptors=[...new Set(styles(detail.composition_plan))].join(", ").slice(0,900);
       if(descriptors)guide=`Referansın yalnızca yüksek seviyeli tarz özelliklerinden yararlan: ${descriptors}. Referanstaki melodi, armoni dizisi, ritmik motif veya sözleri kopyalama; belirgin biçimde yeni bir beste yap. `;
@@ -33,7 +33,7 @@ export async function POST(request:Request){try{
     const duration=estimate(lyrics);
     const prompt=`${guide}Tamamen özgün Türkçe ${safeGenre} şarkısı. Hava: ${safeMood}. Aşağıdaki sözleri eksiksiz, aynen ve verilen sırayla söyle. Satır atlama, değiştirme, özetleme veya yeni söz ekleme. Bölüm başlıklarını söyleme. Net vokal ve özgün melodi kullan; hiçbir sanatçı veya mevcut eseri taklit etme.\n\nSÖZLER:\n${lyrics}`;
     const made=await fetch("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128",{method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({prompt,music_length_ms:duration,model_id:"music_v2",force_instrumental:false,sign_with_c2pa:true})});
-    if(!made.ok){const detail=await made.text();return Response.json({error:`Şarkı üretilemedi: ${detail.slice(0,300)}`},{status:made.status})}
+    if(!made.ok){const detail=await made.text();if(/copyright|terms of service|bad_prompt|policy/i.test(detail))return Response.json({error:"Bu sözler telif veya kullanım koşulları nedeniyle kabul edilmedi. Kendi yazdığınız ya da açık kullanım izniniz bulunan özgün sözlerle tekrar deneyin."},{status:400});if(made.status===429)return Response.json({error:"Şarkı motoru kullanım sınırına ulaştı. Birkaç dakika sonra tekrar deneyin."},{status:429});if(made.status===401||made.status===403)return Response.json({error:"Şarkı motoru yetkilendirmesi geçersiz veya Music izni kapalı."},{status:503});if(made.status>=500)return Response.json({error:"Şarkı motoru geçici olarak yanıt vermiyor. Birkaç dakika sonra tekrar deneyin."},{status:502});return Response.json({error:"Şarkı üretilemedi. Sözleri ve referans dosyasını kontrol edip tekrar deneyin."},{status:made.status})}
     return Response.json({audio:Buffer.from(await made.arrayBuffer()).toString("base64"),mimeType:"audio/mpeg",transcript:`ElevenLabs sentetik vokal · ${Math.round(duration/1000)} sn${style?" · izinli tarz referansı kullanıldı":""}`,title:`${safeMood} ${safeGenre} Şarkısı`});
   }
   if(!audio)return Response.json({error:"Ses dosyası bulunamadı."},{status:400});
