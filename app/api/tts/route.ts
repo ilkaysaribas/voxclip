@@ -1,0 +1,3 @@
+import {getTTSProvider,type TTSOptions} from "@/app/lib/tts-provider";
+export async function GET(){const b=process.env.LOCAL_TTS_API_URL||"http://127.0.0.1:8005";try{const r=await fetch(`${b}/health`,{cache:"no-store"});return Response.json(await r.json(),{status:r.status})}catch{return Response.json({status:"offline",error:"Yerel ses servisi çalışmıyor. start-local-voice.bat dosyasını açın."},{status:503})}}
+export async function POST(request:Request){try{return Response.json(await getTTSProvider().generateSpeech(await request.json() as TTSOptions))}catch(e){return Response.json({error:e instanceof Error?e.message:"Ses üretilemedi."},{status:503})}}
