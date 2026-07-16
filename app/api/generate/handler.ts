@@ -1,7 +1,13 @@
-export const runtime="nodejs";
+﻿export const runtime="nodejs";
 
 const genres=new Set(["Pop","Trap","Arabesk","Elektronik"]);
 const moods=new Set(["Enerjik","Duygusal","Eğlenceli"]);
+
+function estimateSongLengthMs(lyrics:string){
+  const words=lyrics.split(/\s+/).filter(Boolean).length;
+  const seconds=Math.ceil(words/1.65+24);
+  return Math.max(45000,Math.min(240000,seconds*1000));
+}
 
 export function GET(){
   return Response.json({
@@ -30,11 +36,12 @@ export async function POST(request:Request){
       if(lyrics.length>2400)return Response.json({error:"Şarkı sözleri en fazla 2400 karakter olabilir."},{status:400});
       const key=process.env.ELEVENLABS_API_KEY;
       if(!key)return Response.json({code:"SINGING_PROVIDER_REQUIRED",error:"Sözlü şarkı motorunun ElevenLabs API anahtarı henüz bağlanmamış."},{status:503});
-      const prompt=`Tamamen özgün, yaklaşık 30 saniyelik Türkçe ${safeGenre} şarkısı. Hava: ${safeMood}. Net vokal, güçlü nakarat ve özgün melodi kullan; hiçbir sanatçı veya mevcut eseri taklit etme. Kullanılacak sözler:\n${lyrics}`;
-      const music=await fetch("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128",{method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({prompt,music_length_ms:30000,model_id:"music_v2",force_instrumental:false,sign_with_c2pa:true})});
+      const musicLengthMs=estimateSongLengthMs(lyrics);
+      const prompt=`Tamamen özgün Türkçe ${safeGenre} şarkısı. Hava: ${safeMood}. Net vokal, güçlü nakarat ve özgün melodi kullan; hiçbir sanatçı veya mevcut eseri taklit etme. Aşağıdaki sözleri EKSİKSİZ, AYNEN ve VERİLEN SIRAYLA söyle. Hiçbir satırı atlama, değiştirme, özetleme veya yeni söz ekleme. Bölüm başlıklarını söyleme. Şarkının süresi tüm sözlerin doğal tempoda okunmasına yetecek kadar uzun olsun.\n\nSÖZLER:\n${lyrics}`;
+      const music=await fetch("https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128",{method:"POST",headers:{"xi-api-key":key,"Content-Type":"application/json"},body:JSON.stringify({prompt,music_length_ms:musicLengthMs,model_id:"music_v2",force_instrumental:false,sign_with_c2pa:true})});
       if(!music.ok){const detail=await music.text();return Response.json({error:`Şarkı üretilemedi: ${detail.slice(0,300)}`},{status:music.status})}
       const audio=Buffer.from(await music.arrayBuffer()).toString("base64");
-      return Response.json({audio,mimeType:"audio/mpeg",transcript:lyrics,title:`${safeMood} ${safeGenre} Şarkısı`});
+      return Response.json({audio,mimeType:"audio/mpeg",transcript:`ElevenLabs sentetik vokal · hedef süre ${Math.round(musicLengthMs/1000)} sn`,title:`${safeMood} ${safeGenre} Şarkısı`});
     }
 
     if(!audioFile)return Response.json({error:"Ses dosyası bulunamadı."},{status:400});
